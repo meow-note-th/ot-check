@@ -3,68 +3,39 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>OT CHECK - แบบฟอร์มการทำงานล่วงเวลา</title>
+  <title>OT CHECK - บันทึกเวลาทำงานล่วงเวลา</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: 'Prompt', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
-    .card { background: white; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); overflow: hidden; }
+    body { font-family: 'Prompt', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+    .card { background: white; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
     .btn-quick:active { transform: scale(0.96); }
-    input[type="date"], input[type="time"], select {
-      min-width: 0;
-      max-width: 100%;
-    }
   </style>
 </head>
-<body class="pb-12 text-gray-800">
-
-  <!-- หน้าจอแจ้งเตือนกรณีไม่ได้รับสิทธิ์ -->
-  <div id="accessDeniedScreen" class="hidden fixed inset-0 z-50 bg-gray-900/90 backdrop-blur-sm flex items-center justify-center p-5">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-xl space-y-4">
-      <div class="w-14 h-14 mx-auto rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl">
-        🔒
-      </div>
-      <h2 class="text-lg font-bold text-gray-800">บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้งาน</h2>
-      <p class="text-xs text-gray-500 leading-relaxed">
-        ระบบจำกัดสิทธิ์เฉพาะผู้ที่ได้รับอนุญาตเท่านั้น หากต้องการใช้งาน กรุณาส่งรหัส User ID ด้านล่างนี้ให้ผู้ดูแลระบบเพิ่มสิทธิ์ครับ
-      </p>
-      <div class="bg-gray-100 border border-gray-200 rounded-xl p-3 text-left">
-        <p class="text-[11px] text-gray-400 mb-1">LINE User ID ของคุณ:</p>
-        <div class="flex items-center justify-between gap-2">
-          <code id="deniedUserIdText" class="text-xs font-mono text-gray-800 break-all">กำลังตรวจสอบ...</code>
-          <button type="button" onclick="copyDeniedUserId()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1.5 rounded-lg whitespace-nowrap">
-            คัดลอก
-          </button>
-        </div>
-      </div>
-      <p id="deniedUserNameText" class="text-xs text-gray-400"></p>
-    </div>
-  </div>
+<body class="pb-10 text-gray-800">
 
   <!-- Header & User Profile -->
-  <div class="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 rounded-b-3xl shadow-md">
-    <div class="max-w-md mx-auto flex items-center justify-between gap-2">
-      <div class="min-w-0">
-        <h1 class="text-lg font-bold tracking-wide truncate">📋 แบบฟอร์มการทำงานล่วงเวลา</h1>
-        <p id="userName" class="text-xs text-blue-100 mt-0.5 truncate">พร้อมใช้งาน</p>
-        <p id="userIdBadge" class="text-[11px] text-blue-200/80 font-mono mt-0.5 break-all"></p>
+  <div class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-5 rounded-b-3xl shadow-md">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold tracking-wide">⏱️ OT CHECK</h1>
+        <p id="userName" class="text-xs text-blue-100 mt-0.5">กำลังโหลดข้อมูลผู้ใช้...</p>
       </div>
-      <img id="userAvatar" src="https://via.placeholder.com/44" alt="Profile" class="w-11 h-11 rounded-full border-2 border-white/80 object-cover bg-white shrink-0">
+      <img id="userAvatar" src="https://via.placeholder.com/44" alt="Profile" class="w-11 h-11 rounded-full border-2 border-white/80 object-cover bg-white">
     </div>
 
-    <!-- Summary Card -->
-    <div class="max-w-md mx-auto mt-4 bg-white/15 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
+    <!-- Monthly Summary Card -->
+    <div class="max-w-md mx-auto mt-5 bg-white/15 backdrop-blur-sm rounded-2xl p-4 border border-white/20">
       <div class="flex justify-between items-center text-xs text-blue-100 mb-1">
-        <span id="cycleLabel">รอบวันที่ 16 - 15</span>
-        <button type="button" onclick="exportCSV()" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg text-white font-medium transition">
+        <span id="currentMonthLabel">สรุปยอดเดือนนี้</span>
+        <button onclick="exportCSV()" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg text-white font-medium transition">
           📥 ส่งออก CSV
         </button>
       </div>
       <div class="grid grid-cols-2 gap-3 mt-2">
         <div>
-          <p class="text-xs text-blue-100">รวมชั่วโมง OT</p>
+          <p class="text-xs text-blue-100">ชั่วโมง OT รวม</p>
           <p id="totalHoursDisplay" class="text-2xl font-bold">0.0 <span class="text-sm font-normal">ชม.</span></p>
         </div>
         <div class="text-right">
@@ -72,29 +43,19 @@
           <p id="totalPayDisplay" class="text-2xl font-bold text-yellow-300">฿0</p>
         </div>
       </div>
-
-      <!-- โควตา 60 ชม./เดือน -->
-      <div class="mt-3 pt-2.5 border-t border-white/15">
-        <div class="flex justify-between text-[11px] text-blue-100 mb-1">
-          <span>โควตา OT ต่อเดือน (เกิน 60 ชม. ต้องขออนุมัติล่วงหน้า)</span>
-          <span id="quotaText">0 / 60 ชม.</span>
-        </div>
-        <div class="w-full bg-black/25 rounded-full h-2 overflow-hidden">
-          <div id="quotaBar" class="bg-emerald-400 h-2 rounded-full transition-all" style="width: 0%"></div>
-        </div>
-      </div>
     </div>
   </div>
 
-  <div id="mainAppContent" class="max-w-md mx-auto px-4 mt-4 space-y-4">
+  <div class="max-w-md mx-auto px-4 mt-4 space-y-4">
 
-    <!-- Salary Setting (กรอกครั้งเดียว) -->
+    <!-- Salary & Rate Setting (กรอกครั้งเดียว) -->
     <div class="card p-4">
-      <div class="flex justify-between items-center gap-2 mb-2">
+      <div class="flex justify-between items-center mb-2">
         <span class="text-sm font-semibold text-gray-700">💰 ฐานเงินเดือน</span>
-        <span id="hourlyRateBadge" class="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-medium whitespace-nowrap">เรทปกติ: ฿0.00/ชม.</span>
+        <span id="hourlyRateBadge" class="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-medium">เรทปกติ: ฿0.00/ชม.</span>
       </div>
 
+      <!-- โหมดแสดงผลเมื่อบันทึกแล้ว -->
       <div id="salarySavedView" class="hidden items-center justify-between bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5">
         <div>
           <p class="text-[11px] text-gray-400">เงินเดือนที่บันทึกไว้</p>
@@ -105,85 +66,85 @@
         </button>
       </div>
 
+      <!-- โหมดกรอกเงินเดือน -->
       <div id="salaryEditView">
         <div class="flex gap-2">
-          <input type="number" id="baseSalaryInput" oninput="syncSalaryFromInput()" placeholder="ระบุเงินเดือน (เช่น 18000)" class="w-full min-w-0 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
-          <button type="button" id="saveSalaryBtn" onclick="saveSalary()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-blue-700 whitespace-nowrap shrink-0">
+          <input type="number" id="baseSalaryInput" placeholder="ระบุเงินเดือน (เช่น 18000)" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+          <button type="button" id="saveSalaryBtn" onclick="saveSalary()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-blue-700 whitespace-nowrap">
             บันทึก
           </button>
         </div>
-        <p class="text-[11px] text-gray-400 mt-1.5">* กรอกเพียงครั้งเดียว ระบบจะจำไว้ให้ทุกครั้งที่เปิด • หาร 240</p>
+        <p class="text-[11px] text-gray-400 mt-1.5">* กรอกเพียงครั้งเดียว ระบบจะจำไว้ให้ทุกครั้งที่เปิด • คำนวณหาร 240</p>
       </div>
     </div>
 
-    <!-- OT Form -->
+    <!-- Quick OT Entry Form -->
     <div class="card p-4 space-y-3">
-      <h2 class="text-sm font-semibold text-gray-700">📝 บันทึกรายการทำ OT</h2>
+      <h2 class="text-sm font-semibold text-gray-700">📝 บันทึกเวลาทำงาน & OT ใหม่</h2>
 
       <div class="grid grid-cols-2 gap-2.5">
-        <div class="min-w-0">
-          <label class="text-xs text-gray-500 block mb-1">วัน/เดือน/ปี</label>
-          <input type="date" id="otDate" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">วันที่ (วดป)</label>
+          <input type="date" id="otDate" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
         </div>
-        <div class="min-w-0">
-          <label class="text-xs text-gray-500 block mb-1">ประเภทเวลา / เรท</label>
-          <select id="otCategory" onchange="updatePreviewPay()" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs focus:outline-none focus:border-blue-500 bg-white">
-            <option value="normal_ot|1.5">นอกเวลาวันทำงานปกติ (1.5x)</option>
-            <option value="holiday_work|1.0">วันหยุดในเวลา 08.00-17.00 (1.0x)</option>
-            <option value="holiday_ot|3.0">นอกเวลาวันหยุด (3.0x)</option>
-            <option value="special_holiday|2.0">วันหยุดนักขัตฤกษ์ (2.0x)</option>
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">ตัวคูณเรท OT</label>
+          <select id="otMultiplier" onchange="updatePreviewPay()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 bg-white">
+            <option value="1.5">1.5 เท่า (วันทำงานปกติ)</option>
+            <option value="1">1.0 เท่า (ทำงานวันหยุด)</option>
+            <option value="2">2.0 เท่า (วันหยุดนักขัตฤกษ์)</option>
+            <option value="3">3.0 เท่า (OT วันหยุด)</option>
           </select>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-2.5">
-        <div class="min-w-0">
-          <label class="text-xs text-gray-500 block mb-1">🕒 เวลาเริ่มต้น</label>
-          <input type="time" id="startTime" value="06:00" onchange="updateShiftSummary()" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">🕒 เวลาเริ่มงาน</label>
+          <input type="time" id="startTime" value="08:00" onchange="updateShiftDuration()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
         </div>
-        <div class="min-w-0">
-          <label class="text-xs text-gray-500 block mb-1">🏁 เวลาสิ้นสุด</label>
-          <input type="time" id="endTime" value="18:00" onchange="updateShiftSummary()" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+        <div>
+          <label class="text-xs text-gray-500 block mb-1">🏁 เวลาเลิกงาน</label>
+          <input type="time" id="endTime" value="17:00" onchange="updateShiftDuration()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
         </div>
       </div>
-      <p id="shiftSummaryText" class="text-[11px] text-indigo-700 bg-indigo-50 px-2.5 py-1.5 rounded-lg">
-        ช่วงเวลาที่เลือก: 06:00 - 18:00 น. (รวม 12 ชม. 0 นาที)
+      <p id="shiftDurationText" class="text-[11px] text-indigo-600 bg-indigo-50 px-2.5 py-1.5 rounded-lg">
+        ระยะเวลาตั้งแต่เริ่มถึงเลิกงาน: 9 ชม. 0 นาที
       </p>
 
       <div>
         <div class="flex justify-between items-center mb-1">
-          <label class="text-xs text-gray-500">รวม (จำนวนชั่วโมง OT)</label>
+          <label class="text-xs text-gray-500">จำนวนชั่วโมง OT</label>
           <span id="previewPayText" class="text-xs font-semibold text-green-600">+฿0</span>
         </div>
-        <div class="flex gap-1.5">
-          <input type="number" step="0.5" id="otHours" oninput="updatePreviewPay()" placeholder="0" class="w-full min-w-0 border border-gray-300 rounded-xl px-3 py-2 text-base font-semibold focus:outline-none focus:border-blue-500">
-          <button type="button" onclick="addQuickHours(1)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 rounded-xl text-xs font-semibold shrink-0">+1</button>
-          <button type="button" onclick="addQuickHours(2)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 rounded-xl text-xs font-semibold shrink-0">+2</button>
-          <button type="button" onclick="addQuickHours(3)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 rounded-xl text-xs font-semibold shrink-0">+3</button>
-          <button type="button" onclick="addQuickHours(4)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 rounded-xl text-xs font-semibold shrink-0">+4</button>
+        <div class="flex gap-2">
+          <input type="number" step="0.5" id="otHours" oninput="updatePreviewPay()" placeholder="0.0" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-base font-semibold focus:outline-none focus:border-blue-500">
+          <button type="button" onclick="addQuickHours(1)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 rounded-xl text-xs font-semibold">+1 ชม.</button>
+          <button type="button" onclick="addQuickHours(2)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 rounded-xl text-xs font-semibold">+2 ชม.</button>
+          <button type="button" onclick="addQuickHours(3)" class="btn-quick bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 rounded-xl text-xs font-semibold">+3 ชม.</button>
         </div>
       </div>
 
       <div>
-        <label class="text-xs text-gray-500 block mb-1">รายละเอียดงาน / หมายเหตุ</label>
-        <input type="text" id="otNote" placeholder="เช่น ขับรถรับ-ส่ง, ปิดงบ, หยุดงาน" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
+        <label class="text-xs text-gray-500 block mb-1">หมายเหตุ (ถ้ามี)</label>
+        <input type="text" id="otNote" placeholder="เช่น ปิดงบ, ส่งงานด่วน, ขับรถรอบดึก" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500">
       </div>
 
-      <button type="button" id="saveBtn" onclick="saveOTRecord()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl shadow-sm transition text-sm">
+      <button id="saveBtn" onclick="saveOTRecord()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl shadow-sm transition text-sm">
         ✅ บันทึก OT ลงระบบ
       </button>
     </div>
 
     <!-- History List -->
     <div class="card p-4">
-      <div class="flex justify-between items-center gap-2 mb-3">
-        <h2 class="text-sm font-semibold text-gray-700">📋 รายการบันทึก OT</h2>
-        <select id="filterCycle" onchange="renderRecords()" class="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-gray-50 text-gray-700 max-w-[195px]">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm font-semibold text-gray-700">📋 ประวัติการทำ OT</h2>
+        <select id="filterMonth" onchange="renderRecords()" class="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-gray-50 text-gray-600">
           <option value="all">ทั้งหมด</option>
         </select>
       </div>
       <div id="recordsList" class="space-y-2.5">
-        <p class="text-center text-xs text-gray-400 py-6">ยังไม่มีรายการบันทึก</p>
+        <p class="text-center text-xs text-gray-400 py-6">กำลังโหลดรายการ...</p>
       </div>
     </div>
 
@@ -205,7 +166,6 @@
     };
 
     const MY_LIFF_ID = "2013012815-5vPzY49Q";
-    const ALLOWED_USER_IDS = [];
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -215,39 +175,15 @@
     let allRecords = [];
     let unsubscribeSnapshot = null;
 
+    // ตั้งค่าวันที่เริ่มต้นเป็นวันนี้ (เวลาท้องถิ่นไทย)
     const now = new Date();
     const localDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     document.getElementById('otDate').value = localDateStr;
 
-    const LOCAL_RECORDS_KEY = "ot_check_local_records";
-
-    function loadLocalRecords() {
-      try {
-        const raw = localStorage.getItem(LOCAL_RECORDS_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    function saveLocalRecords(list) {
-      try {
-        localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(list));
-      } catch (_) {}
-    }
-
+    // โหลดฐานเงินเดือนจากเครื่องขึ้นมาก่อนทันที กันหน่วง
     const cachedSalary = Number(localStorage.getItem("ot_check_base_salary")) || 0;
     if (cachedSalary > 0) {
       applySalaryUI(cachedSalary, true);
-    }
-
-    // แสดงรายการสำรองในเครื่องก่อนทันที
-    allRecords = loadLocalRecords();
-    if (allRecords.length > 0) {
-      const cyclesSet = new Set(allRecords.map(r => getCycleKey(r.date)).filter(Boolean));
-      updateCycleFilter(Array.from(cyclesSet).sort().reverse());
-      renderRecords();
     }
 
     function applySalaryUI(salary, lockView = false) {
@@ -268,87 +204,51 @@
       }
     }
 
-    window.syncSalaryFromInput = function() {
-      const v = Number(document.getElementById('baseSalaryInput').value) || 0;
-      baseSalary = v;
-      updateHourlyBadge();
-      updatePreviewPay();
-    };
-
     window.openSalaryEdit = function() {
       applySalaryUI(baseSalary, false);
       document.getElementById('baseSalaryInput').focus();
     };
 
-    window.copyDeniedUserId = function() {
-      const codeText = document.getElementById('deniedUserIdText').textContent;
-      if (!codeText) return;
-      navigator.clipboard?.writeText(codeText);
-      alert("คัดลอก User ID แล้ว: " + codeText);
-    };
-
-    function showAccessDenied(userId, displayName) {
-      document.getElementById('deniedUserIdText').textContent = userId;
-      document.getElementById('deniedUserNameText').textContent = displayName ? `ชื่อ LINE: ${displayName}` : "";
-      document.getElementById('accessDeniedScreen').classList.remove('hidden');
-      document.getElementById('mainAppContent').classList.add('hidden');
-    }
-
-    function withTimeout(promise, ms = 4000) {
-      return Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
-      ]);
-    }
-
+    // เริ่มต้นเชื่อมต่อ LINE LIFF แบบไม่ให้ค้าง
     async function initApp() {
       try {
-        if (typeof liff !== "undefined" && MY_LIFF_ID && MY_LIFF_ID !== "ใส่_LIFF_ID_ของคุณตรงนี้") {
-          await withTimeout(liff.init({ liffId: MY_LIFF_ID }), 4000);
-
+        if (MY_LIFF_ID && MY_LIFF_ID !== "ใส่_LIFF_ID_ของคุณตรงนี้") {
+          await liff.init({ liffId: MY_LIFF_ID });
           if (liff.isLoggedIn()) {
-            const profile = await withTimeout(liff.getProfile(), 4000);
+            const profile = await liff.getProfile();
             currentUserId = profile.userId;
             document.getElementById('userName').textContent = `สวัสดี, ${profile.displayName}`;
-            document.getElementById('userIdBadge').textContent = `ID: ${currentUserId}`;
             if (profile.pictureUrl) {
               document.getElementById('userAvatar').src = profile.pictureUrl;
             }
-
-            if (ALLOWED_USER_IDS.length > 0 && !ALLOWED_USER_IDS.includes(currentUserId)) {
-              showAccessDenied(currentUserId, profile.displayName);
-              return;
-            }
           } else {
-            document.getElementById('userName').textContent = "โหมดใช้งานทั่วไป (เปิดผ่าน LINE เพื่อเชื่อมโปรไฟล์)";
-            if (ALLOWED_USER_IDS.length > 0) {
-              liff.login();
-              return;
-            }
+            document.getElementById('userName').textContent = "กำลังเข้าสู่ระบบ LINE...";
+            liff.login();
+            return;
           }
         } else {
-          document.getElementById('userName').textContent = "โหมดใช้งานทั่วไป";
+          document.getElementById('userName').textContent = "โหมดทดสอบ";
         }
       } catch (err) {
-        console.warn("LIFF fallback:", err);
+        console.error("LIFF Error:", err);
         document.getElementById('userName').textContent = "โหมดใช้งานทั่วไป";
       }
 
-      loadUserSalary();
+      await loadUserSalary();
       subscribeOTRecords();
     }
 
     async function loadUserSalary() {
       try {
         const userRef = doc(db, "users", currentUserId);
-        const snap = await withTimeout(getDoc(userRef), 4500);
+        const snap = await getDoc(userRef);
         if (snap.exists() && snap.data().baseSalary) {
           const cloudSalary = Number(snap.data().baseSalary);
           localStorage.setItem("ot_check_base_salary", String(cloudSalary));
           applySalaryUI(cloudSalary, true);
         }
       } catch (e) {
-        console.warn("Load salary skip/timeout:", e);
+        console.error("Load salary error:", e);
       }
     }
 
@@ -363,42 +263,22 @@
       try {
         localStorage.setItem("ot_check_base_salary", String(val));
         applySalaryUI(val, true);
-        await withTimeout(setDoc(doc(db, "users", currentUserId), { baseSalary: val }, { merge: true }), 5000);
+        await setDoc(doc(db, "users", currentUserId), { baseSalary: val }, { merge: true });
       } catch (e) {
-        console.warn("Cloud salary sync delayed:", e);
+        alert("บันทึกฐานเงินเดือนบนคลาวด์ไม่สำเร็จ: " + e.message);
       } finally {
         btn.disabled = false;
         btn.textContent = "บันทึก";
       }
     };
 
-    function getEffectiveSalary() {
-      if (baseSalary > 0) return baseSalary;
-      const fromCache = Number(localStorage.getItem("ot_check_base_salary")) || 0;
-      const fromInput = Number(document.getElementById('baseSalaryInput')?.value) || 0;
-      const chosen = fromCache || fromInput || 0;
-      if (chosen > 0) baseSalary = chosen;
-      return chosen;
-    }
-
     function getHourlyRate() {
-      const sal = getEffectiveSalary();
-      return sal > 0 ? sal / 240 : 0;
+      return baseSalary > 0 ? baseSalary / 240 : 0;
     }
 
     function updateHourlyBadge() {
       const rate = getHourlyRate();
       document.getElementById('hourlyRateBadge').textContent = `เรทปกติ: ฿${rate.toFixed(2)}/ชม.`;
-    }
-
-    function getSelectedMultiplier() {
-      const raw = document.getElementById('otCategory').value || "normal_ot|1.5";
-      return Number(raw.split('|')[1]) || 1.5;
-    }
-
-    function getSelectedCategoryLabel() {
-      const select = document.getElementById('otCategory');
-      return select.options[select.selectedIndex]?.text || "นอกเวลาวันทำงานปกติ (1.5x)";
     }
 
     window.addQuickHours = function(hrs) {
@@ -410,12 +290,12 @@
 
     window.updatePreviewPay = function() {
       const hrs = Number(document.getElementById('otHours').value) || 0;
-      const mult = getSelectedMultiplier();
+      const mult = Number(document.getElementById('otMultiplier').value) || 1.5;
       const pay = hrs * getHourlyRate() * mult;
       document.getElementById('previewPayText').textContent = `+฿${Math.round(pay).toLocaleString()}`;
     };
 
-    window.updateShiftSummary = function() {
+    window.updateShiftDuration = function() {
       const start = document.getElementById('startTime').value;
       const end = document.getElementById('endTime').value;
       if (!start || !end) return;
@@ -427,7 +307,7 @@
 
       const h = Math.floor(diffMins / 60);
       const m = diffMins % 60;
-      document.getElementById('shiftSummaryText').textContent = `ช่วงเวลาที่เลือก: ${start} - ${end} น. (รวม ${h} ชม. ${m} นาที)`;
+      document.getElementById('shiftDurationText').textContent = `ระยะเวลาตั้งแต่เริ่มถึงเลิกงาน: ${h} ชม. ${m} นาที`;
     };
 
     window.saveOTRecord = async function() {
@@ -435,86 +315,52 @@
       const startTime = document.getElementById('startTime').value || "-";
       const endTime = document.getElementById('endTime').value || "-";
       const hours = Number(document.getElementById('otHours').value);
-      const multiplier = getSelectedMultiplier();
-      const categoryLabel = getSelectedCategoryLabel();
+      const multiplier = Number(document.getElementById('otMultiplier').value);
       const note = document.getElementById('otNote').value.trim();
 
-      if (!date) return alert("กรุณาเลือกวัน/เดือน/ปี");
+      if (!date) return alert("กรุณาเลือกวันที่ (วดป)");
       if (!hours || hours <= 0) return alert("กรุณาระบุจำนวนชั่วโมง OT");
 
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.textContent = "กำลังบันทึก...";
 
-      const amount = Math.round(hours * getHourlyRate() * multiplier);
-      const newItem = {
-        id: "local_" + Date.now(),
-        date,
-        startTime,
-        endTime,
-        hours,
-        multiplier,
-        categoryLabel,
-        amount,
-        note,
-        createdAt: new Date().toISOString()
-      };
+      const hourlyRate = getHourlyRate();
+      const amount = Math.round(hours * hourlyRate * multiplier);
 
-      // บันทึกลงเครื่องก่อนทันทีเพื่อให้แสดงผลไม่ค้าง
-      const localList = loadLocalRecords();
-      localList.unshift(newItem);
-      saveLocalRecords(localList);
-      allRecords = localList;
-      const cyclesSet = new Set(allRecords.map(r => getCycleKey(r.date)).filter(Boolean));
-      updateCycleFilter(Array.from(cyclesSet).sort().reverse());
-      renderRecords();
+      // ตั้งตัวจับเวลาป้องกันปุ่มค้างกรณีเน็ตหลุดหรือ Firestore ตอบสนองช้า
+      const timeoutId = setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = "✅ บันทึก OT ลงระบบ";
+        alert("การเชื่อมต่อใช้เวลานานเกินไป กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง");
+      }, 10000);
 
       try {
         const recordsRef = collection(db, "users", currentUserId, "ot_records");
-        const { id, ...cloudPayload } = newItem;
-        await withTimeout(addDoc(recordsRef, cloudPayload), 5000);
-        alert("บันทึกรายการ OT เรียบร้อยแล้ว");
-      } catch (e) {
-        console.warn("Saved locally, cloud sync pending:", e);
-        alert("บันทึกลงเครื่องเรียบร้อยแล้ว (หากยังไม่ขึ้นบนคลาวด์ กรุณาเช็ก Rules ของ Firebase Firestore)");
-      } finally {
+        await addDoc(recordsRef, {
+          date,
+          startTime,
+          endTime,
+          hours,
+          multiplier,
+          amount,
+          note,
+          createdAt: new Date().toISOString()
+        });
+
+        clearTimeout(timeoutId);
         document.getElementById('otHours').value = "";
         document.getElementById('otNote').value = "";
         updatePreviewPay();
+        alert("บันทึกข้อมูลเรียบร้อยแล้ว!");
+      } catch (e) {
+        clearTimeout(timeoutId);
+        alert("บันทึกไม่สำเร็จ: " + e.message);
+      } finally {
         btn.disabled = false;
         btn.textContent = "✅ บันทึก OT ลงระบบ";
       }
     };
-
-    function getCycleKey(dateStr) {
-      if (!dateStr || dateStr.length < 10) return "unknown";
-      const [y, m, d] = dateStr.split('-').map(Number);
-      let cycleYear = y;
-      let cycleMonth = m;
-      if (d >= 16) {
-        cycleMonth += 1;
-        if (cycleMonth > 12) {
-          cycleMonth = 1;
-          cycleYear += 1;
-        }
-      }
-      return `${cycleYear}-${String(cycleMonth).padStart(2, '0')}`;
-    }
-
-    function formatCycleLabel(cycleKey) {
-      if (!cycleKey || cycleKey === "all") return "สรุปยอดทั้งหมด";
-      const [y, m] = cycleKey.split('-').map(Number);
-      const thaiMonths = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-      let prevYear = y;
-      let prevMonth = m - 1;
-      if (prevMonth < 1) {
-        prevMonth = 12;
-        prevYear -= 1;
-      }
-      const prevShortBE = String((prevYear + 543) % 100).padStart(2, '0');
-      const currShortBE = String((y + 543) % 100).padStart(2, '0');
-      return `รอบ 16 ${thaiMonths[prevMonth - 1]} ${prevShortBE} - 15 ${thaiMonths[m - 1]} ${currShortBE}`;
-    }
 
     function subscribeOTRecords() {
       if (unsubscribeSnapshot) {
@@ -524,54 +370,50 @@
       const q = query(recordsRef, orderBy("date", "desc"));
 
       unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-        const cloudList = [];
+        allRecords = [];
+        const monthsSet = new Set();
         snapshot.forEach((docSnap) => {
-          cloudList.push({ id: docSnap.id, ...docSnap.data() });
+          const data = docSnap.data();
+          allRecords.push({ id: docSnap.id, ...data });
+          if (data.date) monthsSet.add(data.date.substring(0, 7));
         });
 
-        if (cloudList.length > 0) {
-          allRecords = cloudList;
-          saveLocalRecords(cloudList);
-        } else if (loadLocalRecords().length === 0) {
-          allRecords = [];
-        }
-
-        const cyclesSet = new Set(allRecords.map(r => getCycleKey(r.date)).filter(Boolean));
-        updateCycleFilter(Array.from(cyclesSet).sort().reverse());
+        updateMonthFilter(Array.from(monthsSet).sort().reverse());
         renderRecords();
       }, (error) => {
-        console.warn("Snapshot fallback to local:", error);
-        renderRecords();
+        console.error("Snapshot error:", error);
+        document.getElementById('recordsList').innerHTML =
+          `<p class="text-center text-xs text-red-500 py-4">โหลดรายการไม่สำเร็จ: ${error.message}</p>`;
       });
     }
 
-    function updateCycleFilter(cycles) {
-      const select = document.getElementById('filterCycle');
+    function updateMonthFilter(months) {
+      const select = document.getElementById('filterMonth');
       const currentVal = select.value;
-      const currentCycle = getCycleKey(localDateStr);
+      const thisMonth = localDateStr.substring(0, 7);
 
       select.innerHTML = `<option value="all">ทั้งหมด</option>`;
-      cycles.forEach(c => {
+      months.forEach(m => {
         const opt = document.createElement('option');
-        opt.value = c;
-        opt.textContent = formatCycleLabel(c);
+        opt.value = m;
+        opt.textContent = m === thisMonth ? `เดือนนี้ (${m})` : m;
         select.appendChild(opt);
       });
 
-      if (cycles.includes(currentVal)) {
+      if (months.includes(currentVal)) {
         select.value = currentVal;
-      } else if (cycles.includes(currentCycle)) {
-        select.value = currentCycle;
+      } else if (months.includes(thisMonth)) {
+        select.value = thisMonth;
       }
     }
 
     window.renderRecords = function() {
-      const filter = document.getElementById('filterCycle').value;
+      const filter = document.getElementById('filterMonth').value;
       const listEl = document.getElementById('recordsList');
 
       const filtered = filter === "all"
         ? allRecords
-        : allRecords.filter(r => r.date && getCycleKey(r.date) === filter);
+        : allRecords.filter(r => r.date && r.date.startsWith(filter));
 
       let sumHours = 0;
       let sumPay = 0;
@@ -580,43 +422,32 @@
         sumPay += Number(r.amount) || 0;
       });
 
-      document.getElementById('cycleLabel').textContent = formatCycleLabel(filter);
+      document.getElementById('currentMonthLabel').textContent = filter === "all" ? "สรุปยอดทั้งหมด" : `สรุปยอดเดือน ${filter}`;
       document.getElementById('totalHoursDisplay').innerHTML = `${sumHours.toFixed(1)} <span class="text-sm font-normal">ชม.</span>`;
       document.getElementById('totalPayDisplay').textContent = `฿${sumPay.toLocaleString()}`;
 
-      const quotaPct = Math.min(100, Math.round((sumHours / 60) * 100));
-      const quotaBar = document.getElementById('quotaBar');
-      quotaBar.style.width = `${quotaPct}%`;
-      quotaBar.className = sumHours > 60
-        ? "bg-amber-400 h-2 rounded-full transition-all"
-        : "bg-emerald-400 h-2 rounded-full transition-all";
-      document.getElementById('quotaText').textContent = sumHours > 60
-        ? `${sumHours.toFixed(1)} / 60 ชม. (เกินโควตา)`
-        : `${sumHours.toFixed(1)} / 60 ชม.`;
-
       if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="text-center text-xs text-gray-400 py-6">ยังไม่มีรายการบันทึก OT ในรอบนี้</p>`;
+        listEl.innerHTML = `<p class="text-center text-xs text-gray-400 py-6">ยังไม่มีรายการบันทึก OT ในช่วงเวลานี้</p>`;
         return;
       }
 
       listEl.innerHTML = filtered.map(r => {
-        const hasTime = r.startTime && r.endTime && r.startTime !== "-";
-        const timeBadge = hasTime
+        const timeBadge = (r.startTime && r.endTime && r.startTime !== "-")
           ? `<span class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-medium">🕒 ${r.startTime}-${r.endTime}</span>`
           : "";
         return `
-          <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100 gap-2">
-            <div class="min-w-0">
+          <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
+            <div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-semibold text-gray-800">${formatShortThaiDate(r.date)}</span>
+                <span class="text-xs font-semibold text-gray-800">${formatThaiDate(r.date)}</span>
                 ${timeBadge}
                 <span class="text-[11px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-md font-medium">${r.hours} ชม. (x${r.multiplier})</span>
               </div>
-              ${r.note ? `<p class="text-xs text-gray-600 mt-1 break-words">📌 ${r.note}</p>` : ''}
+              ${r.note ? `<p class="text-xs text-gray-500 mt-1">${r.note}</p>` : ''}
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-sm font-bold text-green-600">+฿${Number(r.amount || 0).toLocaleString()}</span>
-              <button type="button" onclick="deleteRecord('${r.id}')" class="text-gray-400 hover:text-red-500 text-xs p-1" title="ลบรายการ">🗑️</button>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold text-green-600">+฿${Number(r.amount).toLocaleString()}</span>
+              <button onclick="deleteRecord('${r.id}')" class="text-gray-400 hover:text-red-500 text-xs p-1" title="ลบรายการ">🗑️</button>
             </div>
           </div>
         `;
@@ -625,44 +456,32 @@
 
     window.deleteRecord = async function(id) {
       if (!confirm("ต้องการลบรายการ OT นี้ใช่หรือไม่?")) return;
-      const updated = allRecords.filter(r => r.id !== id);
-      allRecords = updated;
-      saveLocalRecords(updated);
-      renderRecords();
-
-      if (!String(id).startsWith("local_")) {
-        try {
-          await deleteDoc(doc(db, "users", currentUserId, "ot_records", id));
-        } catch (e) {
-          console.warn("Delete cloud error:", e);
-        }
+      try {
+        await deleteDoc(doc(db, "users", currentUserId, "ot_records", id));
+      } catch (e) {
+        alert("ลบไม่สำเร็จ: " + e.message);
       }
     };
 
     window.exportCSV = function() {
-      const filter = document.getElementById('filterCycle').value;
-      const filtered = filter === "all"
-        ? allRecords
-        : allRecords.filter(r => r.date && getCycleKey(r.date) === filter);
-
-      if (filtered.length === 0) return alert("ไม่มีข้อมูลสำหรับส่งออก");
-      let csv = "\uFEFFวัน/เดือน/ปี,เวลาเริ่มต้น,เวลาสิ้นสุด,รวม (ชม.),ตัวคูณเรท,รายได้ OT (บาท),รายละเอียดงาน/หมายเหตุ\n";
-      filtered.forEach(r => {
-        csv += `"${formatShortThaiDate(r.date)}","${r.startTime || '-'}","${r.endTime || '-'}",${r.hours},${r.multiplier},${r.amount},"${(r.note || '').replace(/"/g, '""')}"\n`;
+      if (allRecords.length === 0) return alert("ไม่มีข้อมูลสำหรับส่งออก");
+      let csv = "\uFEFFวันที่ (วดป),เวลาเริ่มงาน,เวลาเลิกงาน,ชั่วโมง OT,ตัวคูณเรท,จำนวนเงิน (บาท),หมายเหตุ\n";
+      allRecords.forEach(r => {
+        csv += `"${formatThaiDate(r.date)}","${r.startTime || '-'}","${r.endTime || '-'}",${r.hours},${r.multiplier},${r.amount},"${(r.note || '').replace(/"/g, '""')}"\n`;
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `OT_Form_${filter}_${localDateStr}.csv`;
+      a.download = `OT_Report_${localDateStr}.csv`;
       a.click();
     };
 
-    function formatShortThaiDate(dateStr) {
+    function formatThaiDate(dateStr) {
       if (!dateStr) return "";
       const [y, m, d] = dateStr.split('-');
-      const shortBE = String((Number(y) + 543) % 100).padStart(2, '0');
-      return `${Number(d)}-${m}-${shortBE}`;
+      const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+      return `${Number(d)} ${months[Number(m) - 1]} ${Number(y) + 543}`;
     }
 
     initApp();
