@@ -240,12 +240,10 @@
     };
 
     const MY_LIFF_ID = "2013012815-5vPzY49Q";
-    // รายชื่อบัญชี LINE ที่ได้รับอนุญาตให้เข้าใช้งาน (เพิ่มรหัส U... ของเพื่อนคนอื่นต่อท้ายในนี้ได้)
+    // เฉพาะรหัสของคุณเท่านั้น (ยังไม่เพิ่มรหัสเพื่อน)
     const ALLOWED_USER_IDS = [
-      "U1474e313e4bdd2fea424245303721d37",
-      "U202204379a1ac398bb048504b430c78f"
+      "U1474e313e4bdd2fea424245303721d37"
     ];
-    const TARGET_MIGRATE_LINE_ID = "U1474e313e4bdd2fea424245303721d37";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -258,7 +256,6 @@
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     document.getElementById("otDateInput").value = todayStr;
 
-    // ผูก key ความจำในเครื่องแยกตาม User ID ของแต่ละคน ไม่ปนกัน
     function getSalaryKey() {
       return `ot_check_salary_${currentUserId}`;
     }
@@ -267,10 +264,14 @@
       return `ot_check_records_${currentUserId}`;
     }
 
-    function clearLegacySharedCache() {
+    function clearSharedAndStaleCache() {
       try {
         localStorage.removeItem("ot_check_salary_v3");
         localStorage.removeItem("ot_check_records_v3");
+        localStorage.removeItem("ot_check_salary_default_user");
+        localStorage.removeItem("ot_check_records_default_user");
+        localStorage.removeItem("ot_check_salary_U202204379a1ac398bb048504b430c78f");
+        localStorage.removeItem("ot_check_records_U202204379a1ac398bb048504b430c78f");
       } catch (_) {}
     }
 
@@ -635,7 +636,8 @@
           baseSalary = Number(userSnap.data().baseSalary);
           localStorage.setItem(getSalaryKey(), String(baseSalary));
         } else {
-          baseSalary = Number(localStorage.getItem(getSalaryKey())) || 0;
+          baseSalary = 0;
+          localStorage.removeItem(getSalaryKey());
         }
         renderSalaryBox(baseSalary > 0);
       } catch (_) {}
@@ -659,7 +661,7 @@
     }
 
     async function start() {
-      clearLegacySharedCache();
+      clearSharedAndStaleCache();
       updateTimeSpan();
 
       const loginBtn = document.getElementById("lineLoginBtn");
@@ -676,6 +678,8 @@
             setLineAvatar(prof.pictureUrl);
 
             if (ALLOWED_USER_IDS.length > 0 && !ALLOWED_USER_IDS.includes(currentUserId)) {
+              localStorage.removeItem(getSalaryKey());
+              localStorage.removeItem(getRecordsKey());
               document.getElementById("lockedUserId").textContent = currentUserId;
               document.getElementById("lockedUserName").textContent = `ชื่อ LINE: ${prof.displayName}`;
               document.getElementById("lockedOverlay").classList.remove("hidden");
