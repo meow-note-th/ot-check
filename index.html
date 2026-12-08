@@ -66,6 +66,10 @@
         <h1 class="text-lg font-bold tracking-wide truncate">📋 แบบฟอร์มการทำงานล่วงเวลา</h1>
         <p id="profileNameText" class="text-xs text-blue-100 mt-0.5 truncate">พร้อมใช้งาน</p>
         <p id="profileIdText" class="text-[11px] text-blue-200/80 font-mono mt-0.5 break-all"></p>
+        <!-- ปุ่มล็อกอิน LINE สำหรับเปิดผ่านไอคอนหน้าจอโฮม / เบราว์เซอร์ -->
+        <button type="button" id="lineLoginBtn" class="hidden mt-2 bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm inline-flex items-center gap-1.5">
+          <span>💬 เข้าสู่ระบบ LINE เพื่อซิงค์ข้อมูล</span>
+        </button>
       </div>
 
       <!-- รูปโปรไฟล์ LINE ของผู้ใช้งานแต่ละคน -->
@@ -482,6 +486,12 @@
       });
     }
 
+    document.getElementById("lineLoginBtn").addEventListener("click", () => {
+      if (typeof liff !== "undefined") {
+        liff.login({ redirectUri: window.location.href });
+      }
+    });
+
     document.getElementById("salaryInput").addEventListener("input", () => {
       baseSalary = Number(document.getElementById("salaryInput").value) || 0;
       document.getElementById("hourlyRateText").textContent = (baseSalary / 240).toFixed(2);
@@ -623,7 +633,6 @@
           return;
         }
 
-        // 1. ย้ายฐานเงินเดือนจาก default_user ถ้ายังไม่มี
         const defUserSnap = await withTimeout(getDoc(doc(db, "users", "default_user")), 4500);
         const defSalary = defUserSnap.exists() ? Number(defUserSnap.data().baseSalary) || 0 : 0;
         const existingSalary = targetUserSnap.exists() ? Number(targetUserSnap.data().baseSalary) || 0 : 0;
@@ -636,7 +645,6 @@
           renderSalaryBox(true);
         }
 
-        // 2. อ่านรายการที่มีอยู่แล้วในบัญชี LINE ปัจจุบันเพื่อกันซ้ำ
         const existingSnap = await withTimeout(getDocs(collection(db, "users", TARGET_MIGRATE_LINE_ID, "ot_records")), 5000);
         const existingKeys = new Set();
         existingSnap.forEach(d => {
@@ -644,7 +652,6 @@
           existingKeys.add(`${r.date}|${r.startTime}|${r.endTime}|${r.hours}|${r.multiplier}|${r.note || ""}`);
         });
 
-        // 3. รวบรวมรายการจาก default_user บน Firebase และในเครื่อง (localStorage)
         const candidates = [];
         const defSnap = await withTimeout(getDocs(collection(db, "users", "default_user", "ot_records")), 5000);
         defSnap.forEach(d => candidates.push(d.data()));
@@ -726,10 +733,13 @@
       refreshCycleOptions();
       renderRecords();
 
+      const loginBtn = document.getElementById("lineLoginBtn");
+
       try {
         if (typeof liff !== "undefined" && MY_LIFF_ID) {
           await withTimeout(liff.init({ liffId: MY_LIFF_ID }), 3500);
           if (liff.isLoggedIn()) {
+            loginBtn.classList.add("hidden");
             const prof = await withTimeout(liff.getProfile(), 3500);
             currentUserId = prof.userId;
             document.getElementById("profileNameText").textContent = `สวัสดี, ${prof.displayName}`;
@@ -743,9 +753,13 @@
               document.getElementById("appContainer").classList.add("hidden");
               return;
             }
+          } else {
+            loginBtn.classList.remove("hidden");
           }
         }
-      } catch (_) {}
+      } catch (_) {
+        loginBtn.classList.remove("hidden");
+      }
 
       await migrateDefaultDataToTargetLineUser();
       await syncFromCloud();
