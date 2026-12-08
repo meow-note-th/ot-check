@@ -40,6 +40,20 @@
 </head>
 <body class="pb-14">
 
+  <!-- หน้าจอบังคับเข้าสู่ระบบ LINE ก่อนเข้าใช้งาน (สำหรับเปิดจากไอคอนหน้าจอโฮม) -->
+  <div id="loginGateOverlay" class="hidden fixed inset-0 z-40 bg-slate-900/90 flex items-center justify-center p-5">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
+      <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl">💬</div>
+      <h2 class="text-lg font-bold text-gray-800">กรุณาเข้าสู่ระบบ LINE</h2>
+      <p class="text-xs text-gray-500 leading-relaxed">
+        เพื่อยืนยันสิทธิ์ผู้ใช้งานและดึงข้อมูล OT ส่วนตัวของคุณ กรุณากดปุ่มด้านล่างเพื่อเข้าสู่ระบบด้วย LINE ก่อนครับ
+      </p>
+      <button type="button" id="gateLineLoginBtn" class="w-full bg-[#06C755] hover:bg-[#05b34c] text-white font-semibold py-3 rounded-xl shadow-sm text-sm">
+        เข้าสู่ระบบด้วย LINE
+      </button>
+    </div>
+  </div>
+
   <!-- หน้าจอล็อกสิทธิ์กรณีไม่ได้อยู่ในรายชื่อ ALLOWED_USER_IDS -->
   <div id="lockedOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/90 flex items-center justify-center p-5">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
@@ -66,9 +80,6 @@
         <h1 class="text-lg font-bold tracking-wide truncate">📋 แบบฟอร์มการทำงานล่วงเวลา</h1>
         <p id="profileNameText" class="text-xs text-blue-100 mt-0.5 truncate">กำลังตรวจสอบสิทธิ์...</p>
         <p id="profileIdText" class="text-[11px] text-blue-200/80 font-mono mt-0.5 break-all"></p>
-        <button type="button" id="lineLoginBtn" class="hidden mt-2 bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm inline-flex items-center gap-1.5">
-          <span>💬 เข้าสู่ระบบ LINE เพื่อซิงค์ข้อมูล</span>
-        </button>
       </div>
 
       <div id="profileAvatarWrap" class="w-12 h-12 rounded-full border-2 border-white/80 bg-white/20 flex items-center justify-center overflow-hidden shrink-0 shadow">
@@ -110,7 +121,7 @@
     </div>
   </header>
 
-  <main id="appContainer" class="max-w-md mx-auto px-4 mt-4 space-y-4">
+  <main id="appContainer" class="hidden max-w-md mx-auto px-4 mt-4 space-y-4">
 
     <section class="card p-4">
       <div class="flex items-center justify-between gap-2 mb-2">
@@ -240,7 +251,7 @@
     };
 
     const MY_LIFF_ID = "2013012815-5vPzY49Q";
-    // เฉพาะรหัสของคุณเท่านั้น (ยังไม่เพิ่มรหัสเพื่อน)
+    // รายชื่อบัญชี LINE ที่ได้รับอนุญาตให้เข้าใช้งาน
     const ALLOWED_USER_IDS = [
       "U1474e313e4bdd2fea424245303721d37",
       "U202204379a1ac398bb048504b430c78f"
@@ -249,7 +260,7 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
-    let currentUserId = "default_user";
+    let currentUserId = "";
     let baseSalary = 0;
     let records = [];
 
@@ -271,8 +282,6 @@
         localStorage.removeItem("ot_check_records_v3");
         localStorage.removeItem("ot_check_salary_default_user");
         localStorage.removeItem("ot_check_records_default_user");
-        localStorage.removeItem("ot_check_salary_U202204379a1ac398bb048504b430c78f");
-        localStorage.removeItem("ot_check_records_U202204379a1ac398bb048504b430c78f");
       } catch (_) {}
     }
 
@@ -303,6 +312,7 @@
     }
 
     function loadLocalList() {
+      if (!currentUserId) return [];
       try {
         const raw = localStorage.getItem(getRecordsKey());
         const arr = raw ? JSON.parse(raw) : [];
@@ -313,6 +323,7 @@
     }
 
     function saveLocalList(list) {
+      if (!currentUserId) return;
       try {
         localStorage.setItem(getRecordsKey(), JSON.stringify(list));
       } catch (_) {}
@@ -496,7 +507,7 @@
       });
     }
 
-    document.getElementById("lineLoginBtn").addEventListener("click", () => {
+    document.getElementById("gateLineLoginBtn").addEventListener("click", () => {
       if (typeof liff !== "undefined") {
         liff.login({ redirectUri: window.location.href });
       }
@@ -631,6 +642,7 @@
     });
 
     async function syncFromCloud() {
+      if (!currentUserId) return;
       try {
         const userSnap = await withTimeout(getDoc(doc(db, "users", currentUserId)), 4500);
         if (userSnap.exists() && Number(userSnap.data().baseSalary) > 0) {
@@ -665,36 +677,40 @@
       clearSharedAndStaleCache();
       updateTimeSpan();
 
-      const loginBtn = document.getElementById("lineLoginBtn");
+      const loginGate = document.getElementById("loginGateOverlay");
+      const appContainer = document.getElementById("appContainer");
 
       try {
         if (typeof liff !== "undefined" && MY_LIFF_ID) {
-          await withTimeout(liff.init({ liffId: MY_LIFF_ID }), 3500);
-          if (liff.isLoggedIn()) {
-            loginBtn.classList.add("hidden");
-            const prof = await withTimeout(liff.getProfile(), 3500);
-            currentUserId = prof.userId;
-            document.getElementById("profileNameText").textContent = `สวัสดี, ${prof.displayName}`;
-            document.getElementById("profileIdText").textContent = `ID: ${currentUserId}`;
-            setLineAvatar(prof.pictureUrl);
-
-            if (ALLOWED_USER_IDS.length > 0 && !ALLOWED_USER_IDS.includes(currentUserId)) {
-              localStorage.removeItem(getSalaryKey());
-              localStorage.removeItem(getRecordsKey());
-              document.getElementById("lockedUserId").textContent = currentUserId;
-              document.getElementById("lockedUserName").textContent = `ชื่อ LINE: ${prof.displayName}`;
-              document.getElementById("lockedOverlay").classList.remove("hidden");
-              document.getElementById("appContainer").classList.add("hidden");
-              return;
-            }
-          } else {
+          await withTimeout(liff.init({ liffId: MY_LIFF_ID }), 4500);
+          if (!liff.isLoggedIn()) {
             document.getElementById("profileNameText").textContent = "กรุณาเข้าสู่ระบบ LINE";
-            loginBtn.classList.remove("hidden");
+            loginGate.classList.remove("hidden");
+            return;
           }
+
+          const prof = await withTimeout(liff.getProfile(), 4000);
+          currentUserId = prof.userId;
+          document.getElementById("profileNameText").textContent = `สวัสดี, ${prof.displayName}`;
+          document.getElementById("profileIdText").textContent = `ID: ${currentUserId}`;
+          setLineAvatar(prof.pictureUrl);
+
+          if (ALLOWED_USER_IDS.length > 0 && !ALLOWED_USER_IDS.includes(currentUserId)) {
+            localStorage.removeItem(getSalaryKey());
+            localStorage.removeItem(getRecordsKey());
+            document.getElementById("lockedUserId").textContent = currentUserId;
+            document.getElementById("lockedUserName").textContent = `ชื่อ LINE: ${prof.displayName}`;
+            document.getElementById("lockedOverlay").classList.remove("hidden");
+            return;
+          }
+
+          loginGate.classList.add("hidden");
+          appContainer.classList.remove("hidden");
         }
       } catch (_) {
         document.getElementById("profileNameText").textContent = "กรุณาเข้าสู่ระบบ LINE";
-        loginBtn.classList.remove("hidden");
+        loginGate.classList.remove("hidden");
+        return;
       }
 
       baseSalary = Number(localStorage.getItem(getSalaryKey())) || 0;
