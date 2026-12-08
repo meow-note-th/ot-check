@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-title" content="OT CHECK">
   <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
   <link rel="apple-touch-icon" href="icon.jpg">
+  <link rel="apple-touch-icon" href="icon.JPG">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="icon" type="image/jpeg" href="icon.jpg">
-  <link rel="apple-touch-icon" href="icon.JPG">
   <title>OT CHECK - แบบฟอร์มการทำงานล่วงเวลา</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -243,9 +243,11 @@
 
     const MY_LIFF_ID = "2013012815-5vPzY49Q";
     const ALLOWED_USER_IDS = [];
+    const TARGET_MIGRATE_LINE_ID = "U1474e313e4bdd2fea424245303721d37";
 
     const SALARY_STORAGE_KEY = "ot_check_salary_v3";
     const RECORDS_STORAGE_KEY = "ot_check_records_v3";
+    const MIGRATED_FLAG_KEY = "ot_check_migrated_default_to_line_v1";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
@@ -608,6 +610,86 @@
       }
     });
 
+    async function migrateDefaultDataToTargetLineUser() {
+      if (currentUserId !== TARGET_MIGRATE_LINE_ID) return;
+      if (localStorage.getItem(MIGRATED_FLAG_KEY) === "done") return;
+
+      const statusHint = document.getElementById("statusHintText");
+      try {
+        const targetUserRef = doc(db, "users", TARGET_MIGRATE_LINE_ID);
+        const targetUserSnap = await withTimeout(getDoc(targetUserRef), 4500);
+        if (targetUserSnap.exists() && targetUserSnap.data().migratedFromDefault === true) {
+          localStorage.setItem(MIGRATED_FLAG_KEY, "done");
+          return;
+        }
+
+        // 1. ย้ายฐานเงินเดือนจาก default_user ถ้ายังไม่มี
+        const defUserSnap = await withTimeout(getDoc(doc(db, "users", "default_user")), 4500);
+        const defSalary = defUserSnap.exists() ? Number(defUserSnap.data().baseSalary) || 0 : 0;
+        const existingSalary = targetUserSnap.exists() ? Number(targetUserSnap.data().baseSalary) || 0 : 0;
+        const finalSalary = existingSalary > 0 ? existingSalary : (defSalary > 0 ? defSalary : baseSalary);
+
+        if (finalSalary > 0) {
+          baseSalary = finalSalary;
+          localStorage.setItem(SALARY_STORAGE_KEY, String(finalSalary));
+          await withTimeout(setDoc(targetUserRef, { baseSalary: finalSalary }, { merge: true }), 4500);
+          renderSalaryBox(true);
+        }
+
+        // 2. อ่านรายการที่มีอยู่แล้วในบัญชี LINE ปัจจุบันเพื่อกันซ้ำ
+        const existingSnap = await withTimeout(getDocs(collection(db, "users", TARGET_MIGRATE_LINE_ID, "ot_records")), 5000);
+        const existingKeys = new Set();
+        existingSnap.forEach(d => {
+          const r = d.data();
+          existingKeys.add(`${r.date}|${r.startTime}|${r.endTime}|${r.hours}|${r.multiplier}|${r.note || ""}`);
+        });
+
+        // 3. รวบรวมรายการจาก default_user บน Firebase และในเครื่อง (localStorage)
+        const candidates = [];
+        const defSnap = await withTimeout(getDocs(collection(db, "users", "default_user", "ot_records")), 5000);
+        defSnap.forEach(d => candidates.push(d.data()));
+
+        const localCached = loadLocalList();
+        localCached.forEach(r => {
+          if (String(r.id || "").startsWith("local_")) {
+            candidates.push(r);
+          }
+        });
+
+        let movedCount = 0;
+        for (const item of candidates) {
+          const sig = `${item.date}|${item.startTime}|${item.endTime}|${item.hours}|${item.multiplier}|${item.note || ""}`;
+          if (existingKeys.has(sig)) continue;
+          existingKeys.add(sig);
+
+          const rate = finalSalary > 0 ? finalSalary / 240 : 0;
+          const fixedPay = Number(item.pay) > 0
+            ? Number(item.pay)
+            : Math.round((Number(item.hours) || 0) * rate * (Number(item.multiplier) || 1.5));
+
+          const cleanPayload = {
+            date: item.date,
+            startTime: item.startTime || "-",
+            endTime: item.endTime || "-",
+            hours: Number(item.hours) || 0,
+            multiplier: Number(item.multiplier) || 1.5,
+            pay: fixedPay,
+            note: item.note || "",
+            createdAt: item.createdAt || new Date().toISOString()
+          };
+          await withTimeout(addDoc(collection(db, "users", TARGET_MIGRATE_LINE_ID, "ot_records"), cleanPayload), 5000);
+          movedCount += 1;
+        }
+
+        await withTimeout(setDoc(targetUserRef, { migratedFromDefault: true }, { merge: true }), 4500);
+        localStorage.setItem(MIGRATED_FLAG_KEY, "done");
+
+        if (movedCount > 0 && statusHint) {
+          statusHint.textContent = `ย้ายข้อมูลเก่าเข้าบัญชี LINE สำเร็จ (+${movedCount} รายการ)`;
+        }
+      } catch (_) {}
+    }
+
     async function syncFromCloud() {
       try {
         const userSnap = await withTimeout(getDoc(doc(db, "users", currentUserId)), 4500);
@@ -622,7 +704,13 @@
         const q = query(collection(db, "users", currentUserId, "ot_records"), orderBy("date", "desc"));
         const snap = await withTimeout(getDocs(q), 5000);
         const cloudList = [];
-        snap.forEach(d => cloudList.push({ id: d.id, ...d.data() }));
+        snap.forEach(d => {
+          const data = d.data();
+          const fixedPay = Number(data.pay) > 0
+            ? Number(data.pay)
+            : Math.round((Number(data.hours) || 0) * (getCurrentSalary() / 240) * (Number(data.multiplier) || 1.5));
+          cloudList.push({ id: d.id, ...data, pay: fixedPay });
+        });
         if (cloudList.length > 0) {
           records = cloudList;
           saveLocalList(records);
@@ -659,6 +747,7 @@
         }
       } catch (_) {}
 
+      await migrateDefaultDataToTargetLineUser();
       await syncFromCloud();
     }
 
