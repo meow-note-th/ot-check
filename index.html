@@ -64,15 +64,13 @@
     <div class="max-w-md mx-auto flex items-center justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-lg font-bold tracking-wide truncate">📋 แบบฟอร์มการทำงานล่วงเวลา</h1>
-        <p id="profileNameText" class="text-xs text-blue-100 mt-0.5 truncate">พร้อมใช้งาน</p>
+        <p id="profileNameText" class="text-xs text-blue-100 mt-0.5 truncate">กำลังตรวจสอบสิทธิ์...</p>
         <p id="profileIdText" class="text-[11px] text-blue-200/80 font-mono mt-0.5 break-all"></p>
-        <!-- ปุ่มล็อกอิน LINE สำหรับเปิดผ่านไอคอนหน้าจอโฮม / เบราว์เซอร์ -->
         <button type="button" id="lineLoginBtn" class="hidden mt-2 bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm inline-flex items-center gap-1.5">
           <span>💬 เข้าสู่ระบบ LINE เพื่อซิงค์ข้อมูล</span>
         </button>
       </div>
 
-      <!-- รูปโปรไฟล์ LINE ของผู้ใช้งานแต่ละคน -->
       <div id="profileAvatarWrap" class="w-12 h-12 rounded-full border-2 border-white/80 bg-white/20 flex items-center justify-center overflow-hidden shrink-0 shadow">
         <img id="profilePicImg" alt="Profile" class="hidden w-full h-full object-cover">
         <svg id="defaultAvatarSvg" class="w-7 h-7 text-white/90" fill="currentColor" viewBox="0 0 24 24">
@@ -100,7 +98,6 @@
         </div>
       </div>
 
-      <!-- โควตา 60 ชม./เดือน -->
       <div class="mt-3 pt-2.5 border-t border-white/15">
         <div class="flex justify-between text-[11px] text-blue-100 mb-1">
           <span>โควตา OT ต่อเดือน (เกิน 60 ชม. ขออนุมัติล่วงหน้า)</span>
@@ -115,7 +112,6 @@
 
   <main id="appContainer" class="max-w-md mx-auto px-4 mt-4 space-y-4">
 
-    <!-- 1. ฐานเงินเดือน (กรอกครั้งเดียว ระบบจำไว้ให้) -->
     <section class="card p-4">
       <div class="flex items-center justify-between gap-2 mb-2">
         <h2 class="text-sm font-semibold text-gray-800">💰 ฐานเงินเดือน</h2>
@@ -145,7 +141,6 @@
       </div>
     </section>
 
-    <!-- 2. แบบฟอร์มบันทึกเวลาทำงาน & OT -->
     <section class="card p-4 space-y-3">
       <h2 class="text-sm font-semibold text-gray-800">📝 บันทึกรายการทำ OT</h2>
 
@@ -205,7 +200,6 @@
       <p id="statusHintText" class="text-[11px] text-gray-400 text-center"></p>
     </section>
 
-    <!-- 3. รายการบันทึก OT -->
     <section class="card p-4">
       <div class="flex items-center justify-between gap-2 mb-3">
         <h2 class="text-sm font-semibold text-gray-800">📋 รายการบันทึก OT</h2>
@@ -246,23 +240,39 @@
     };
 
     const MY_LIFF_ID = "2013012815-5vPzY49Q";
-    const ALLOWED_USER_IDS = [];
+    // รายชื่อบัญชี LINE ที่ได้รับอนุญาตให้เข้าใช้งาน (เพิ่มรหัส U... ของเพื่อนคนอื่นต่อท้ายในนี้ได้)
+    const ALLOWED_USER_IDS = [
+      "U1474e313e4bdd2fea424245303721d37",
+      "U202204379a1ac398bb048504b430c78f"
+    ];
     const TARGET_MIGRATE_LINE_ID = "U1474e313e4bdd2fea424245303721d37";
-
-    const SALARY_STORAGE_KEY = "ot_check_salary_v3";
-    const RECORDS_STORAGE_KEY = "ot_check_records_v3";
-    const MIGRATED_FLAG_KEY = "ot_check_migrated_default_to_line_v1";
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
     let currentUserId = "default_user";
-    let baseSalary = Number(localStorage.getItem(SALARY_STORAGE_KEY)) || 0;
-    let records = loadLocalList();
+    let baseSalary = 0;
+    let records = [];
 
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     document.getElementById("otDateInput").value = todayStr;
+
+    // ผูก key ความจำในเครื่องแยกตาม User ID ของแต่ละคน ไม่ปนกัน
+    function getSalaryKey() {
+      return `ot_check_salary_${currentUserId}`;
+    }
+
+    function getRecordsKey() {
+      return `ot_check_records_${currentUserId}`;
+    }
+
+    function clearLegacySharedCache() {
+      try {
+        localStorage.removeItem("ot_check_salary_v3");
+        localStorage.removeItem("ot_check_records_v3");
+      } catch (_) {}
+    }
 
     function withTimeout(promise, ms = 4500) {
       return Promise.race([
@@ -292,7 +302,7 @@
 
     function loadLocalList() {
       try {
-        const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+        const raw = localStorage.getItem(getRecordsKey());
         const arr = raw ? JSON.parse(raw) : [];
         return Array.isArray(arr) ? arr : [];
       } catch (_) {
@@ -302,7 +312,7 @@
 
     function saveLocalList(list) {
       try {
-        localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(list));
+        localStorage.setItem(getRecordsKey(), JSON.stringify(list));
       } catch (_) {}
     }
 
@@ -322,9 +332,7 @@
       document.getElementById("hourlyRateText").textContent = rate.toFixed(2);
       document.getElementById("savedSalaryAmount").textContent = sal.toLocaleString();
 
-      if (sal > 0) {
-        document.getElementById("salaryInput").value = sal;
-      }
+      document.getElementById("salaryInput").value = sal > 0 ? sal : "";
 
       const lockedBox = document.getElementById("salaryLockedBox");
       const inputBox = document.getElementById("salaryInputBox");
@@ -505,7 +513,7 @@
         return;
       }
       baseSalary = val;
-      localStorage.setItem(SALARY_STORAGE_KEY, String(val));
+      localStorage.setItem(getSalaryKey(), String(val));
       renderSalaryBox(true);
 
       try {
@@ -620,91 +628,16 @@
       }
     });
 
-    async function migrateDefaultDataToTargetLineUser() {
-      if (currentUserId !== TARGET_MIGRATE_LINE_ID) return;
-      if (localStorage.getItem(MIGRATED_FLAG_KEY) === "done") return;
-
-      const statusHint = document.getElementById("statusHintText");
-      try {
-        const targetUserRef = doc(db, "users", TARGET_MIGRATE_LINE_ID);
-        const targetUserSnap = await withTimeout(getDoc(targetUserRef), 4500);
-        if (targetUserSnap.exists() && targetUserSnap.data().migratedFromDefault === true) {
-          localStorage.setItem(MIGRATED_FLAG_KEY, "done");
-          return;
-        }
-
-        const defUserSnap = await withTimeout(getDoc(doc(db, "users", "default_user")), 4500);
-        const defSalary = defUserSnap.exists() ? Number(defUserSnap.data().baseSalary) || 0 : 0;
-        const existingSalary = targetUserSnap.exists() ? Number(targetUserSnap.data().baseSalary) || 0 : 0;
-        const finalSalary = existingSalary > 0 ? existingSalary : (defSalary > 0 ? defSalary : baseSalary);
-
-        if (finalSalary > 0) {
-          baseSalary = finalSalary;
-          localStorage.setItem(SALARY_STORAGE_KEY, String(finalSalary));
-          await withTimeout(setDoc(targetUserRef, { baseSalary: finalSalary }, { merge: true }), 4500);
-          renderSalaryBox(true);
-        }
-
-        const existingSnap = await withTimeout(getDocs(collection(db, "users", TARGET_MIGRATE_LINE_ID, "ot_records")), 5000);
-        const existingKeys = new Set();
-        existingSnap.forEach(d => {
-          const r = d.data();
-          existingKeys.add(`${r.date}|${r.startTime}|${r.endTime}|${r.hours}|${r.multiplier}|${r.note || ""}`);
-        });
-
-        const candidates = [];
-        const defSnap = await withTimeout(getDocs(collection(db, "users", "default_user", "ot_records")), 5000);
-        defSnap.forEach(d => candidates.push(d.data()));
-
-        const localCached = loadLocalList();
-        localCached.forEach(r => {
-          if (String(r.id || "").startsWith("local_")) {
-            candidates.push(r);
-          }
-        });
-
-        let movedCount = 0;
-        for (const item of candidates) {
-          const sig = `${item.date}|${item.startTime}|${item.endTime}|${item.hours}|${item.multiplier}|${item.note || ""}`;
-          if (existingKeys.has(sig)) continue;
-          existingKeys.add(sig);
-
-          const rate = finalSalary > 0 ? finalSalary / 240 : 0;
-          const fixedPay = Number(item.pay) > 0
-            ? Number(item.pay)
-            : Math.round((Number(item.hours) || 0) * rate * (Number(item.multiplier) || 1.5));
-
-          const cleanPayload = {
-            date: item.date,
-            startTime: item.startTime || "-",
-            endTime: item.endTime || "-",
-            hours: Number(item.hours) || 0,
-            multiplier: Number(item.multiplier) || 1.5,
-            pay: fixedPay,
-            note: item.note || "",
-            createdAt: item.createdAt || new Date().toISOString()
-          };
-          await withTimeout(addDoc(collection(db, "users", TARGET_MIGRATE_LINE_ID, "ot_records"), cleanPayload), 5000);
-          movedCount += 1;
-        }
-
-        await withTimeout(setDoc(targetUserRef, { migratedFromDefault: true }, { merge: true }), 4500);
-        localStorage.setItem(MIGRATED_FLAG_KEY, "done");
-
-        if (movedCount > 0 && statusHint) {
-          statusHint.textContent = `ย้ายข้อมูลเก่าเข้าบัญชี LINE สำเร็จ (+${movedCount} รายการ)`;
-        }
-      } catch (_) {}
-    }
-
     async function syncFromCloud() {
       try {
         const userSnap = await withTimeout(getDoc(doc(db, "users", currentUserId)), 4500);
         if (userSnap.exists() && Number(userSnap.data().baseSalary) > 0) {
           baseSalary = Number(userSnap.data().baseSalary);
-          localStorage.setItem(SALARY_STORAGE_KEY, String(baseSalary));
-          renderSalaryBox(true);
+          localStorage.setItem(getSalaryKey(), String(baseSalary));
+        } else {
+          baseSalary = Number(localStorage.getItem(getSalaryKey())) || 0;
         }
+        renderSalaryBox(baseSalary > 0);
       } catch (_) {}
 
       try {
@@ -718,20 +651,16 @@
             : Math.round((Number(data.hours) || 0) * (getCurrentSalary() / 240) * (Number(data.multiplier) || 1.5));
           cloudList.push({ id: d.id, ...data, pay: fixedPay });
         });
-        if (cloudList.length > 0) {
-          records = cloudList;
-          saveLocalList(records);
-          refreshCycleOptions();
-          renderRecords();
-        }
+        records = cloudList;
+        saveLocalList(records);
+        refreshCycleOptions();
+        renderRecords();
       } catch (_) {}
     }
 
     async function start() {
-      renderSalaryBox(baseSalary > 0);
+      clearLegacySharedCache();
       updateTimeSpan();
-      refreshCycleOptions();
-      renderRecords();
 
       const loginBtn = document.getElementById("lineLoginBtn");
 
@@ -754,14 +683,21 @@
               return;
             }
           } else {
+            document.getElementById("profileNameText").textContent = "กรุณาเข้าสู่ระบบ LINE";
             loginBtn.classList.remove("hidden");
           }
         }
       } catch (_) {
+        document.getElementById("profileNameText").textContent = "กรุณาเข้าสู่ระบบ LINE";
         loginBtn.classList.remove("hidden");
       }
 
-      await migrateDefaultDataToTargetLineUser();
+      baseSalary = Number(localStorage.getItem(getSalaryKey())) || 0;
+      records = loadLocalList();
+      renderSalaryBox(baseSalary > 0);
+      refreshCycleOptions();
+      renderRecords();
+
       await syncFromCloud();
     }
 
